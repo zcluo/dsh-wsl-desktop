@@ -56,6 +56,54 @@ export function blankLiterals(text) {
 }
 
 /**
+ * Source with its COMMENTS removed and its literals left intact.
+ *
+ * `blankLiterals` is the right view for "does the code have this shape": a doc
+ * comment that describes a call must not satisfy a pin. It is the wrong view for
+ * a style declaration, where the value IS a string literal (`overflow: 'hidden'`)
+ * and the blanking erases the very thing being pinned. This view keeps the
+ * literals and drops only the prose, so such a pin still cannot be satisfied by
+ * a comment that merely NAMES the declaration.
+ * @param {string} text - the source text.
+ * @returns {string} the same text with comment bodies removed.
+ */
+export function stripComments(text) {
+  let out = ''
+  let index = 0
+  while (index < text.length) {
+    const char = text[index]
+    const next = text[index + 1]
+    if (char === '/' && next === '*') {
+      const end = text.indexOf('*/', index + 2)
+      index = end === -1 ? text.length : end + 2
+      out += ' '
+      continue
+    }
+    if (char === '/' && next === '/') {
+      const end = text.indexOf('\n', index)
+      index = end === -1 ? text.length : end
+      out += ' '
+      continue
+    }
+    if (char === "'" || char === '"' || char === '`') {
+      const quote = char
+      let end = index + 1
+      while (end < text.length) {
+        if (text[end] === '\\') { end += 2; continue }
+        if (text[end] === quote) { end += 1; break }
+        end += 1
+      }
+      out += text.slice(index, end)
+      index = end
+      continue
+    }
+    out += char
+    index += 1
+  }
+  return out
+}
+
+/**
  * Whether a declaration's branch citation still resolves in the file it cites.
  *
  * Two arms, because a citation legitimately lives in either place: the BLANKED arm

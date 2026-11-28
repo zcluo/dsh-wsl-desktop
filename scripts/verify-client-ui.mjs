@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { blankLiterals } from './source-text.mjs'
+import { blankLiterals, stripComments } from './source-text.mjs'
 import { argvFlag, checkoutDefault, makeChecker } from './suite-shell.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -64,6 +64,15 @@ try {
 
 /** Source with comments and string bodies blanked, for structural assertions. */
 const code = blankLiterals(source)
+
+/**
+ * Source with only the comments stripped, for assertions about style VALUES.
+ *
+ * A style declaration's value is a string literal, so `code` — which blanks
+ * literal bodies — cannot see it. Comments stay stripped, so a doc comment that
+ * merely names a declaration still cannot satisfy one of those pins.
+ */
+const styleCode = stripComments(source)
 
 /** Cordis Context members that are not injectable services. */
 const NON_SERVICE_MEMBERS = ['effect', 'get', 'on', 'set', 'plugin', 'inject', 'provide']
@@ -431,6 +440,68 @@ check('Tab is trapped inside the dialog',
   source.includes("event.key !== 'Tab'") || source.includes("event.key === 'Tab'"))
 check('the client declares no transition or animation to reduce',
   !/\btransition\s*:/.test(source) && !/\banimation\s*:/.test(source))
+
+// ── The dialog's height contract ───────────────────────────────────────────
+// The card caps itself (`max-height`) but used to let its content paint past
+// that cap: expanding the environment check pushed the directory list, the
+// ".. 上级目录" row and the whole cancel/create row below the card's bottom edge
+// and off the window. jsdom lays nothing out, so these assertions pin the
+// STRUCTURE that makes the overflow impossible — a clipped card with exactly one
+// scrolling body, a heading and an action row outside it — and the real
+// geometry is measured separately in Edge (see the layout probe referenced in
+// docs/ENGINEERING-NOTES.md).
+//
+// These read `styleCode`, not `code`: a style VALUE is a string literal, so the
+// literal-blanked view would erase what is being asserted. Comments are still
+// stripped, so a doc comment naming the declaration cannot satisfy the pin.
+/** Declarations of one `const NAME = { … }` object, comments stripped. */
+function styleBlock(name) {
+  const start = styleCode.indexOf(`const ${name} = {`)
+  if (start === -1) return ''
+  const end = styleCode.indexOf('\n    }', start)
+  return end === -1 ? '' : styleCode.slice(start, end)
+}
+
+check('the card clips its own box instead of painting past the border',
+  /overflow:\s*'hidden'/.test(styleBlock('CARD_STYLE')))
+check('the scrolling body is the one flex child that gives height back',
+  /flex:\s*'1 1 auto'/.test(styleBlock('CARD_BODY_STYLE'))
+  && /minHeight:\s*'0'/.test(styleBlock('CARD_BODY_STYLE'))
+  && /overflowY:\s*'auto'/.test(styleBlock('CARD_BODY_STYLE')),
+  'a flex item defaults to min-height: auto and will not shrink, which is how the action row left the card')
+check('the action row is fixed height, outside the scrolling body',
+  /flex:\s*'0 0 auto'/.test(styleBlock('CARD_FOOTER_STYLE'))
+  && /justifyContent:\s*'flex-end'/.test(styleBlock('CARD_FOOTER_STYLE')))
+check('the heading is fixed height too, so the dialog never scrolls away from its title',
+  /flex:\s*'0 0 auto'/.test(styleBlock('CARD_HEADER_STYLE')))
+check('the commit buttons are appended to the action row, not the scrolling body',
+  code.includes('actions.push(cancel, confirm)') && code.includes('actions.push(cancel)')
+  && code.includes('CARD_FOOTER_STYLE, ...actions') && !code.includes('body.push(cancel'),
+  'a button pushed into the body scrolls with the content')
+check('the card paints three bands: heading, body, action row',
+  code.includes('card.replaceChildren(header, scroller, ...(footer === null ? [] : [footer]))'))
+check('the named bands are addressable for a layout assertion',
+  source.includes("'data-wsl-card-header'") && source.includes("'data-wsl-card-body'")
+  && source.includes("'data-wsl-card-actions'"))
+check('the directory list shrinks below its content instead of forcing the card taller',
+  (() => {
+    const start = styleCode.indexOf("const list = el('div', {")
+    if (start === -1) return false
+    const end = styleCode.indexOf('})', start)
+    const block = styleCode.slice(start, end)
+    return /flex:\s*'1 1 auto'/.test(block) && /minHeight:\s*'\d+px'/.test(block)
+      && /overflow:\s*'auto'/.test(block)
+  })())
+check('the measured environment rows scroll inside their own bounded region',
+  (() => {
+    const start = styleCode.indexOf("const scroller = el('div', {")
+    if (start === -1) return false
+    const end = styleCode.indexOf('})', start)
+    const block = styleCode.slice(start, end)
+    return /maxHeight:\s*'\d+vh'/.test(block) && /overflowY:\s*'auto'/.test(block)
+  })())
+check('the bounded health rows are named for that assertion',
+  source.includes("'data-wsl-health-rows'"))
 
 // A skip is a check that did not run; reporting it as a pass would make the
 // suite's green meaningless exactly when the checkout is wrong. It gets its own

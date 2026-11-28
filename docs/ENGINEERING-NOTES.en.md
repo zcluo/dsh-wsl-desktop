@@ -36,6 +36,22 @@ This collects the engineering record the README does not carry: constraints that
 
 **Previously flaky → fixed, stable across many rounds**: `verify-terminal.mjs` used to fail intermittently (measured 1 in 6). The root cause was host-side `lib/wsl/pty.js`, not the bridge: the allocation-failure path did not terminate the already-spawned data process, and the leaked bridge interfered with later runs; control replies carried no request id, so after one timeout a late reply was consumed by the next request and the whole control channel misaligned from then on. Fix: the failure path terminates and waits for both processes to exit; every request carries an id, the bridge echoes the same id, timeout removes the entry first, and late replies are dropped outright. After the fix, a dozen-plus full-suite rounds today (including several back-to-back) reproduced nothing; the conclusion is stable.
 
+## The dialog's height contract: content may only grow inside its own scroll region
+
+The W dialog's card carried `max-height: 76vh` and nothing else: no `overflow`, and no scroll region anywhere inside it. As soon as the content was taller than that cap it simply painted outside the card's rounded border — expanding "health check" pushed the directory list, `.. 上级目录` and the entire `Cancel / Create and open` row past the card's bottom edge and off the window, unreachable. The user's screenshot shows exactly that state.
+
+Measured in headless Edge at 1280x820: card `bottom` 743px, action row 813-848px, viewport 820px — the buttons sat entirely outside the window; the card's `scrollHeight` 770 also exceeded its `clientHeight` 663. The operator's own screenshot (1706x1093 viewport, 130% UI) shows the same geometry: the list's lower edge crosses the card's rounded corner.
+
+The fix rests on three style facts that must all hold, or the defect returns:
+
+1. The card gets `overflow: hidden`: it is a fixed frame, and content may not paint past the rounded border.
+2. The card becomes three bands — a fixed heading, a scrolling body, a fixed action row (`flex: 0 0 auto`). The buttons live in the action row, so they can no longer scroll away with the content.
+3. The body needs `min-height: 0`: a flex item defaults to `min-height: auto` and refuses to shrink below its content — exactly the mechanism that pushed the action row out of the card. The directory list then takes `flex: 1 1 auto` plus a floor height, making it the one child that absorbs leftover height.
+
+The expanded health rows are themselves unbounded (one row per check, each possibly carrying a remedy), so they are wrapped in their own `20vh` scroll region and no longer contribute to growing the card.
+
+The regression pins come in two layers: `scripts/verify-client-ui.mjs` pins the style declarations and structure (which needed a new `stripComments()` view — `blankLiterals()` blanks string literal bodies, and a style value IS a literal), and `scripts/verify-client-dom.mjs` pins the three-band DOM order, that the buttons belong to the action row, and that the directory list sits inside the body. jsdom performs no layout, so pixel geometry is only readable in a real browser; that evidence comes from the headless Edge probe, which reports no card overflow, the buttons inside the card and hit-testable, and the last list entry reachable across five viewports: 1966x1261, 1706x1093, 1366x768, 1280x820 and 1280x560.
+
 ## When a change takes effect: restart, hot reload, and the delivery rev
 
 Host-code changes require **restarting DSH Desktop** to load; after a restart, run `verify-post-restart.mjs` first — when old modules are still in effect it reports "please restart" directly instead of giving a false green. **Browser-half changes need no restart**: rewriting the current generation's `lib/client.js` in place changes the delivery rev, and the change is pushed to open pages via `/plugins/events` (`patchReload: live`). `verify-post-restart.mjs` reads the live module graph from `/plugins/events` and fetches back the bundle actually delivered, to assert exactly this. **The rev is not updated instantly, though**: the host rebuilds a client bundle lazily, so reading `/plugins/events` immediately after an in-place rewrite still returns the OLD rev (measured: it changes a few seconds later). "The file changed" is therefore not "the served bytes changed" — a verification has to wait for the new rev, or it reaches the wrong "already deployed" conclusion.

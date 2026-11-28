@@ -1584,6 +1584,63 @@ console.log('\nthe English dialog, its description and the keyboard trap')
   live.dispose()
 }
 
+console.log('\nthe dialog height contract')
+
+/**
+ * The three bands the overflow fix introduced, in card order.
+ *
+ * jsdom lays nothing out, so this suite cannot prove a pixel height — it proves
+ * the STRUCTURE that makes the overflow impossible: the heading, the scrolling
+ * body and the action row are siblings directly under the card, the buttons are
+ * in the action row, and the directory list (the row that grows) lives inside
+ * the scrolling body rather than beside it. A covered mutation that put the
+ * buttons back inside the body would pass every other assertion in this file.
+ * @param {object} doc - the jsdom document.
+ * @returns {{ card: object, header: object, body: object, actions: object } | null}
+ */
+function cardBands(doc) {
+  const body = doc.querySelector('[data-wsl-card-body]')
+  const actions = doc.querySelector('[data-wsl-card-actions]')
+  const header = doc.querySelector('[data-wsl-card-header]')
+  const card = body?.parentElement ?? null
+  if (card === null) return null
+  return { card, header, body, actions }
+}
+
+{
+  const parts = fixture()
+  layout(parts, 344, 60)
+  const stub = routeStub(browseHandlers(() => ({
+    ok: true,
+    value: { distro: 'debian', user: 'me', runner: 'helper', ok: true, restricted: true, checks: [] },
+  })))
+  const live = apply(parts.dom, { items: [] }, stub)
+  await reachBrowse(parts.dom)
+  const doc = parts.dom.window.document
+  const bands = cardBands(doc)
+  check('the card paints a scrolling body between a heading and an action row',
+    bands !== null && bands.header !== null && bands.actions !== null,
+    doc.querySelector('[role="dialog"]')?.innerHTML?.slice(0, 200))
+  check('the bands are direct children of the card, in document order',
+    bands !== null
+    && [...bands.card.children].map((node) => node.tagName).join(',') === 'DIV,DIV,DIV'
+    && bands.card.children[0] === bands.header
+    && bands.card.children[1] === bands.body
+    && bands.card.children[2] === bands.actions)
+  const create = doc.querySelector('[data-wsl-action="create"]')
+  check('the commit buttons live in the action row, not the scrolling body',
+    create !== null && bands !== null && bands.actions.contains(create),
+    create?.parentElement?.outerHTML?.slice(0, 120))
+  const list = doc.querySelector('[data-wsl-entry]')?.parentElement ?? null
+  check('the directory list lives inside the scrolling body',
+    list !== null && bands !== null && bands.body.contains(list) && list !== bands.body)
+  check('the heading carries the dialog identity, not the scrolling body',
+    bands?.header?.textContent?.includes('Add a WSL workspace') === true
+    && bands?.body?.textContent?.includes('Add a WSL workspace') === false,
+    bands?.header?.textContent?.slice(0, 80))
+  live.dispose()
+}
+
 console.log('\nthe browse filter and a failed listing')
 {
   const parts = fixture()
