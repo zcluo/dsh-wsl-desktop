@@ -498,7 +498,7 @@ check('the measured environment rows scroll inside their own bounded region',
     if (start === -1) return false
     const end = styleCode.indexOf('})', start)
     const block = styleCode.slice(start, end)
-    return /maxHeight:\s*'\d+vh'/.test(block) && /overflowY:\s*'auto'/.test(block)
+    return /maxHeight:\s*'\d+px'/.test(block) && /overflowY:\s*'auto'/.test(block)
   })())
 check('the bounded health rows are named for that assertion',
   source.includes("'data-wsl-health-rows'"))
