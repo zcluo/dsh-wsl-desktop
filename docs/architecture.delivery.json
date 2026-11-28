@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "c1a9f9fa-5617-448d-8f34-9c88acb754cd",
+  "receiptId": "d7663d00-ddfb-4e89-a475-fd0f8cf1429e",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "docs/diagrams-src/architecture.json",
   "output": "docs/architecture.html",
   "specification": {
-    "sha256": "6efc75f3faff323ddedd6345bc7e89796cd1c58120d82fc8c42e119cfcc7cec1",
+    "sha256": "3287b99a467165b4ddd56ca058754da39c90385607c4a197c61824007bb1da40",
     "bytes": 10460
   },
   "artifact": {
-    "sha256": "7f97b09da20bebf7500f8d9ea46fd0423ca9782b08a82be3228186e62a5444b2",
+    "sha256": "47ab7640e87bca327cd14e61ee25ab3f3edbc693434e0fe4355dca77e960e656",
     "bytes": 842896
   }
 }

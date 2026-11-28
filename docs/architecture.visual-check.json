@@ -6,10 +6,10 @@
   "status": "pass",
   "visualReview": "pending",
   "provenance": "current",
-  "deliveryReceiptId": "c1a9f9fa-5617-448d-8f34-9c88acb754cd",
+  "deliveryReceiptId": "d7663d00-ddfb-4e89-a475-fd0f8cf1429e",
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "7f97b09da20bebf7500f8d9ea46fd0423ca9782b08a82be3228186e62a5444b2",
+    "sha256": "47ab7640e87bca327cd14e61ee25ab3f3edbc693434e0fe4355dca77e960e656",
     "bytes": 842896
   },
   "state": {
@@ -920,8 +920,8 @@
         "file": "architecture.visual-check.2048x1320.light.png"
       },
       {
-        "sha256": "ac58bcf83321a34ef26e1cab0f6cef19556e96809bc939a0ca34912682d8b2c1",
-        "bytes": 240550,
+        "sha256": "c48a480c478142a09f73449e7f01691f32789dec72e269e3ae2916d569ef60f3",
+        "bytes": 240569,
         "file": "architecture.visual-check.2048x1320.dark.png"
       }
     ]
