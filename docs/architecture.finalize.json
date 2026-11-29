@@ -5,15 +5,15 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-29T09:20:35.009Z",
+  "startedAt": "2026-11-29T10:13:56.918Z",
   "specification": {
     "path": "docs/diagrams-src/architecture.json",
-    "sha256": "9e7dc9e9b93cc5ded5c234640896b4a5856ffaa9c3260300c93717738f01175a",
+    "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
     "bytes": 10460
   },
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "e32869f117ed4f484a45d1fa99eec5a5208ab8a24285d697e4a5990f9017b1ec",
+    "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
     "bytes": 842896
   },
   "stages": {
@@ -40,7 +40,7 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "9e7dc9e9b93cc5ded5c234640896b4a5856ffaa9c3260300c93717738f01175a",
+          "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
           "bytes": 10460
         },
         "validation": {
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 2011,
+      "durationMs": 2039,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -72,18 +72,18 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "10cb3018-790a-4c55-be12-7e7e3663c101",
+        "receiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "docs/diagrams-src/architecture.json",
         "output": "docs/architecture.html",
         "specification": {
-          "sha256": "9e7dc9e9b93cc5ded5c234640896b4a5856ffaa9c3260300c93717738f01175a",
+          "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
           "bytes": 10460
         },
         "artifact": {
-          "sha256": "e32869f117ed4f484a45d1fa99eec5a5208ab8a24285d697e4a5990f9017b1ec",
+          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
           "bytes": 842896
         },
         "validation": {
@@ -97,7 +97,7 @@
         "evidence": {
           "verified": true,
           "repository": "https://github.com/zcluo/dsh-wsl-desktop",
-          "revision": "0f35e7779b74a16465d069db3e2ec78661b6becd",
+          "revision": "00cbc21eed4012d20c454562e585890db8f448c9",
           "references": 13
         },
         "update": {
@@ -116,7 +116,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 535,
+      "durationMs": 592,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -128,7 +128,7 @@
         "ok": true,
         "file": "docs/architecture.html",
         "artifact": {
-          "sha256": "e32869f117ed4f484a45d1fa99eec5a5208ab8a24285d697e4a5990f9017b1ec",
+          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
           "bytes": 842896
         },
         "checks": [
@@ -359,13 +359,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "10cb3018-790a-4c55-be12-7e7e3663c101"
+        "deliveryReceiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 7137,
+      "durationMs": 6491,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -383,10 +383,10 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "10cb3018-790a-4c55-be12-7e7e3663c101",
+        "deliveryReceiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66",
         "artifact": {
           "path": "docs/architecture.html",
-          "sha256": "e32869f117ed4f484a45d1fa99eec5a5208ab8a24285d697e4a5990f9017b1ec",
+          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
           "bytes": 842896
         },
         "state": {
@@ -1085,8 +1085,8 @@
     "browserCheckReceipt": "docs/architecture.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-11-29T09:20:45.753Z",
-  "durationMs": 10743,
+  "finishedAt": "2026-11-29T10:14:07.305Z",
+  "durationMs": 10387,
   "update": {
     "status": "update_available",
     "installedVersion": "3.2.0",

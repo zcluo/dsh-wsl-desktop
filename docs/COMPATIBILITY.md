@@ -8,6 +8,7 @@
 
 | 插件版本 | 桌面版本 | 状态 | 依据 |
 |---|---|---|---|
+| 0.8.3 | 0.2.3-alpha.3 | **已实测**（离线门 25/27 + live 门 `NO AUTOMATED FAILURES`） | 本轮只改 `lib/client.js`（弹框布局）与 `lib/wsl/preset.js`（ptc 改名 + `tool-document` 判定），**未触碰** fence / confinement / PTY / sandbox / 路由准入任一文件。图标 sprite、`headerActions` 类、`uiWorkspace` 服务、`admit()` 的 `{peer} \| {rejection}` 形状均在 asar 内逐项核对；`/plugins/events` 在该宿主返回 404，故“浏览器半边被投放”一组按**不可测**处理 |
 | 0.8.2 | 0.2.2-rc.5（npm/tag 构建）与 master 构建两代 | 已按源码核对，**未在 tag 构建的桌面上跑 live 门** | `inject` 只声明 `['webServer','connection']`，两者在每一代宿主上都由顶层插件提供；准入走 `admit`，缺失时回落 `requestRejection`；`auth: 'anonymous'` 在新代生效、旧代忽略。离线门钉住 inject 白名单与四种准入句柄的行为 |
 | 0.8.1 | 0.2.2-rc.5（仅 master 构建） | **已撤回（缺陷）** | `inject` 含 `'connection.authentication'`，该服务只存在于 master 构建；在所有 npm/tag 发布宿主上插件永久 `pending`，`apply()` 不执行。见下文「0.8.1 的致命缺陷」 |
 | 0.8.0 | 0.2.2-rc.5（npm/tag 构建） | 已按源码核对；**是本仓库在发布宿主上最后一个能激活的版本** | `inject = ['webServer','connection']`（两代都提供），准入调 `requestRejection`（发布的每一代都保留它），因此**只在发布代上可用**；路由不声明 `auth`，而 master 代把省略值默认成 `required`，所以 0.8.0 在 master 构建的桌面上会在 handler 之前被拦（这正是 0.8.1 给路由补 `auth: 'anonymous'` 的原因）。降级只对发布代桌面是正确的急救措施 |

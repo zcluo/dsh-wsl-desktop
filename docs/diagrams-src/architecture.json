@@ -43,7 +43,7 @@
     ],
     "repository": {
       "url": "https://github.com/zcluo/dsh-wsl-desktop",
-      "revision": "0f35e7779b74a16465d069db3e2ec78661b6becd"
+      "revision": "00cbc21eed4012d20c454562e585890db8f448c9"
     }
   },
   "components": [
