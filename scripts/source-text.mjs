@@ -64,6 +64,16 @@ export function blankLiterals(text) {
  * and the blanking erases the very thing being pinned. This view keeps the
  * literals and drops only the prose, so such a pin still cannot be satisfied by
  * a comment that merely NAMES the declaration.
+ *
+ * SAME LIMIT AS {@link blankLiterals}, and it fails WORSE here: regex literals are
+ * not recognised, so a `/` inside one is read as a comment opener and everything
+ * after it is swallowed. `/a\/*b/` truncates the rest of the FILE at the `/*`, and
+ * `/[//]/` at the `//` — silently, with the caller still holding a string that
+ * looks like source. A pin built on a truncated view passes or fails for reasons
+ * that have nothing to do with the code it names, so any caller asserting on this
+ * text MUST also assert that the result still parses (see the guard in
+ * `scripts/verify-client-ui.mjs`). Today's `lib/client.js` carries two regex
+ * literals, neither containing a quote or a slash pair; that is luck, not design.
  * @param {string} text - the source text.
  * @returns {string} the same text with comment bodies removed.
  */

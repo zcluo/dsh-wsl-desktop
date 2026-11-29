@@ -143,6 +143,31 @@ The `/plugins/events` HTTP SSE endpoint was removed and the module graph is now 
 
 **Measured on rc.5 (2026-11-20)**: the offline gate 25/27 with no failures; the live gate 27/31 with four declared skips and no failures; the sidebar's W button confirmed working by hand. **The provenance has to travel with the verdict**: the measured desktop binary's version string was `0.2.2-rc.5`, but its host packages were the **master** generation (`this.authentication = ctx["connection.authentication"]` and `new ConnectionAuthentication(ctx)` in `dsh-client-connection/lib/index.js`; `authPolicy(auth, request)` in `dsh-host-webserver/lib/index.js`). So this record proves the plugin works on the **new-generation** host — it does **not** prove compatibility with the npm/tag rc.5, which is precisely what 0.8.1's `inject` killed and what issue #3 reports.
 
+### 0.2.3-alpha.3: upstream renamed a package and the classifier lost the verdict (2026-11-29)
+
+**This is a package-name drift, not an interface drift**, and the result is more insidious than either: the plugin loads, the routes answer 200, the W button appears — and the `wsl-ptc` preset quietly runs the model's code on Windows.
+
+Harness `74cf97c265` ("scoped-tool-registries", 2026-11-27, an ancestor of `dsh-v0.2.3-alpha.3`) renamed `@deepseek-ai/dsh-tool-executor-ptc` to `@deepseek-ai/dsh-tool-registry-ptc`. Its inject list is unchanged (`['tools','systemPrompt','ptcRuntime']`) and so is the host runtime (`dsh-ptc-runtime-node` spawns with `process.execPath`). The old `WORLD_MODULE_NAMES` still held the old name, so the new one fell into the "no verdict → keep and report" branch:
+
+```
+wsl-ptc  unclassified: [tool-registry-ptc, tool-document]
+```
+
+`tool-registry-ptc` was **kept**, and it executes programs through the host `ptcRuntime` — a preset that claims to run inside the distribution, running model-authored code on Windows. That is exactly the leak the classifier's own comment names, reopened under a new name.
+
+**Handling** (`lib/wsl/preset.js`):
+
+- `WORLD_MODULE_NAMES` now carries **both** names. `engines.dsh` is `>=0.1.7-0`, so desktops on the 0.2.1/0.2.2 line still mount the old name — this is an **addition**, never a replacement;
+- `VERDICTED_KEPT_MODULES` gains `@deepseek-ai/dsh-tool-document`: inject is `['tools','fs','workingDirectory','agents']` (the same shape as the already-verdicted `tool-office`), and its source contains no `node:fs`, `spawn` or `execFile`. World-agnostic, therefore **kept**;
+- `verify-preset` gains three new-name spellings (bare package, subpath, file URL) plus one `document` survival case, and two **direction** assertions (both ptc spellings must carry a removal verdict; document must carry a KEEP verdict rather than a removal one). Mutation-checked: dropping the new name reddens 4, dropping the old name 1, dropping the document verdict 1, and judging document as a removal 2.
+
+**Two more findings from the same audit** (same class: verification tooling degrading silently as the host moved)
+
+- `verify-client-ui` read `packages/client/ui-primitives/src/icons/index.tsx`, which stopped existing in `92bec1f0bf` ("move platform library sources under src/client", 2026-11-27). The **only** assertion covering the W button's anchor geometry degraded from PASS to SKIP — precisely when the desktop generation changed underneath it. It now tries both generations' paths (`src/client/icons` first, `src/icons` as the fallback); both checkout shapes are measured.
+- The card's height cap (`maxHeight`) had **no assertion at all**: deleting the line left both client suites green while headless Edge measured `createReachable: false` — the button pushed out of the viewport. A pin now requires the bound to follow the viewport rather than take a fixed share of it.
+
+**Measured on 0.2.3-alpha.3 (2026-11-29)**: both the desktop and the checkout are `0.2.3-alpha.3` (`841f76d3c5`, tag `dsh-v0.2.3-alpha.3`); host package versions were read from `dsh/package.json` inside `app.asar`. The plugin loads as `include:wsl-desktop-1120061242`, `fiberPhase: active`; `admit()` still answers `{ peer } | { rejection }` (no `requestRejection` in the asar), i.e. the **new-generation** host listed in the table above; `bootstrap` / `listDistros` / `defaultDistro` / `resolveHome` / `listDir` / `health` / `wslPresetFor` all answer HTTP 200. But `/plugins/events` answers 404 on this host (the module graph moved to the Remote service — see the previous section), so the "browser half is served" group stays **unmeasurable**.
+
 ## Release preflight
 
 `node scripts/release-check.mjs` at the repository root checks, before publishing: npm auth, the registry latest, whether the target version is already taken, local/remote tags, the working tree, pnpm's `minimumReleaseAge` window, and a privacy scan (secrets and machine paths in tracked files, test artifacts in the `npm pack` manifest). It is read-only and prints the next commands.

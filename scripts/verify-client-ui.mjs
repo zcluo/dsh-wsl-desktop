@@ -22,9 +22,23 @@ const here = dirname(fileURLToPath(import.meta.url))
 const pluginRoot = join(here, '..')
 const clientPath = argvFlag('client', join(pluginRoot, 'lib', 'client.js'))
 const checkout = argvFlag('checkout', checkoutDefault(pluginRoot))
-const iconSourcePath = join(
-  checkout, 'packages', 'client', 'ui-primitives', 'src', 'icons', 'index.tsx',
-)
+
+/**
+ * The icon source in EITHER desktop generation's layout.
+ *
+ * 0.2.3-alpha.3 moved the platform library's sources wholesale under `src/client`
+ * (harness `92bec1f0bf`, "move platform library sources under src/client",
+ * 2026-11-27), so `src/icons/index.tsx` stopped existing. Both paths are tried and
+ * the first readable one wins, so a checkout of either generation keeps the
+ * assertion running instead of degrading it to a SKIP — which is what happened on
+ * 0.2.3-alpha.3: the only check on the W button's anchor geometry quietly stopped
+ * running exactly when the desktop generation changed underneath it.
+ * @returns {string[]} candidate paths, newest generation first.
+ */
+function iconSourceCandidates() {
+  return ['src/client/icons/index.tsx', 'src/icons/index.tsx']
+    .map((rel) => join(checkout, 'packages', 'client', 'ui-primitives', ...rel.split('/')))
+}
 
 const checker = makeChecker()
 const { check } = checker
@@ -73,6 +87,23 @@ const code = blankLiterals(source)
  * merely names a declaration still cannot satisfy one of those pins.
  */
 const styleCode = stripComments(source)
+
+// The scanner behind `styleCode` does not recognise regex literals, so a future
+// `/` inside one is read as a comment opener and the rest of the FILE is
+// swallowed (`/[//]/` truncates at the `//`, `/a\/*b/` at the `/*`). Every style
+// pin below would then be asserting on a fragment, and the only signal would be
+// a pin that quietly stopped matching. Requiring the view to still PARSE turns
+// that silent truncation into a failure at the source: measured against the real
+// file it passes today, and against both truncating mutants it throws here rather
+// than three assertions later.
+try {
+  new vm.Script(styleCode, { filename: `${clientPath} (comments stripped)` })
+  check('the comment-stripped view is still valid JavaScript', true)
+} catch (reason) {
+  check('the comment-stripped view is still valid JavaScript', false,
+    `${reason?.message ?? reason} — a regex literal probably contains '/' or a quote; `
+    + 'stripComments() is not regex-aware and swallowed the rest of the file')
+}
 
 /** Cordis Context members that are not injectable services. */
 const NON_SERVICE_MEMBERS = ['effect', 'get', 'on', 'set', 'plugin', 'inject', 'provide']
@@ -155,12 +186,21 @@ check('adopts the trigger class so the button matches the header',
 check('calls no command-executing host method', !code.includes('execInWsl') && !code.includes('selftest'))
 
 // The client carries a LIST of known trigger geometries (one per desktop
-// generation); the shipped icon source must contain at least one of them.
+// generation); the shipped icon source must contain at least one of them. The
+// candidates are tried in order so a checkout of either generation resolves: an
+// unresolvable path is a SKIP, and a SKIP here retires the only check on the W
+// button's anchor geometry — which is what 0.2.3-alpha.3's `src/client` move did
+// before this loop existed.
 let iconSource = null
-try {
-  iconSource = await readFile(iconSourcePath, 'utf8')
-} catch {
-  iconSource = null
+let iconSourcePath = null
+for (const candidate of iconSourceCandidates()) {
+  try {
+    iconSource = await readFile(candidate, 'utf8')
+    iconSourcePath = candidate
+    break
+  } catch {
+    /* try the next generation's path */
+  }
 }
 // Newer harness revisions moved the path data out of index.tsx into a glyph
 // table (icons/artwork.ts, keyed by `project-add-outline`). The icon did not
@@ -179,8 +219,9 @@ if (iconSource === null) {
   // WHICH assertion did not run, and the remedy. The sibling suite's skip names
   // all three too, so the two stay consistent with each other.
   checker.skip(1)
-  console.log(`  SKIP  trigger geometry matches the shipped icon (1 check not evaluated) — ${iconSourcePath} not readable`)
-  console.log('        Remedy: pass --checkout=<dsh checkout> or set DSH_CHECKOUT to the harness checkout carrying packages/client/ui-primitives.')
+  console.log('  SKIP  trigger geometry matches the shipped icon (1 check not evaluated) — neither icon source in this checkout is readable:')
+  for (const candidate of iconSourceCandidates()) console.log(`          ${candidate}`)
+  console.log('        Remedy: pass --checkout=<dsh checkout> or set DSH_CHECKOUT to the harness checkout carrying packages/client/ui-primitives (src/client/icons on 0.2.3+, src/icons before).')
 } else {
   // Find the artwork's path data under every generation this repository has seen:
   // inline artwork, the 16px icon component, and the newer glyph table.
@@ -464,6 +505,22 @@ function styleBlock(name) {
 
 check('the card clips its own box instead of painting past the border',
   /overflow:\s*'hidden'/.test(styleBlock('CARD_STYLE')))
+// The cap is what makes the clip meaningful: without a bound the clipped card
+// grows to its content and `overflow: hidden` never comes into play, so a dialog
+// whose list has more entries than fit the window pushes its action row off
+// screen — measured in headless Edge at 1312x840 with only this line removed:
+// createReachable false, createPastViewport true. It was the ONE style fact of
+// the fix that no assertion named, so deleting the whole second commit left both
+// suites green.
+check('the card is bounded by the viewport, not by a fixed slab of it',
+  (() => {
+    const value = /maxHeight:\s*'([^']+)'/.exec(styleBlock('CARD_STYLE'))?.[1] ?? ''
+    // Either spelling is fine — what matters is that the bound FOLLOWS the window
+    // (`vh` or `calc(...100vh...)`) rather than being a constant, and that it does
+    // not reserve a fixed share of it (the old `76vh` cost a permanent 24%).
+    return value !== '' && /100vh|100dvh/.test(value)
+  })(),
+  /maxHeight:\s*'([^']+)'/.exec(styleBlock('CARD_STYLE'))?.[1] ?? 'no maxHeight declared')
 check('the scrolling body is the one flex child that gives height back',
   /flex:\s*'1 1 auto'/.test(styleBlock('CARD_BODY_STYLE'))
   && /minHeight:\s*'0'/.test(styleBlock('CARD_BODY_STYLE'))

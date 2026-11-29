@@ -143,6 +143,31 @@
 
 **rc.5 的实测记录（2026-11-20）**：离线门 25/27、0 失败；live 门 27/31、4 个声明性跳过、0 失败；侧栏 W 按钮人工确认正常。**取证条件必须连结论一起写**：那次被测的桌面二进制版本号是 `0.2.2-rc.5`，但宿主包里是 **master 代**代码（`dsh-client-connection/lib/index.js` 里 `this.authentication = ctx["connection.authentication"]`、`new ConnectionAuthentication(ctx)`；`dsh-host-webserver/lib/index.js` 里 `authPolicy(auth, request)`）。所以这条记录证明的是「插件在**新代**宿主上功能正常」，**不能**用来证明它兼容 npm/tag 发布的 rc.5——后者恰好被 0.8.1 的 `inject` 打死，是 issue #3 报告的现场。
 
+### 0.2.3-alpha.3：上游给一个包改了名，分类器漏判（2026-11-29）
+
+**这不是接口漂移，是包名漂移**，而结果比接口漂移更隐蔽：插件照常加载、路由照常 200、W 按钮照常出现，只有 `wsl-ptc` 这个预设在悄悄地把模型的代码放到 Windows 上跑。
+
+harness 的 `74cf97c265`（"scoped-tool-registries"，2026-11-27，是 `dsh-v0.2.3-alpha.3` 的祖先）把 `@deepseek-ai/dsh-tool-executor-ptc` 改名成 `@deepseek-ai/dsh-tool-registry-ptc`：inject 列表没变（仍是 `['tools','systemPrompt','ptcRuntime']`），宿主运行时也没变（`dsh-ptc-runtime-node` 用 `process.execPath` 起子进程）。旧的 `WORLD_MODULE_NAMES` 里写的是旧名，于是新名落进「无判定 → 保留并上报」分支：
+
+```
+wsl-ptc  unclassified: [tool-registry-ptc, tool-document]
+```
+
+`tool-registry-ptc` 被**保留**，而它经宿主 `ptcRuntime` 执行程序——写着「在发行版里执行」的预设，实际在 Windows 上跑模型写的代码。这正是分类器注释点名要堵的那条泄漏，换了名字又开回来了。
+
+**处置**（`lib/wsl/preset.js`）：
+
+- `WORLD_MODULE_NAMES` **同时**收录新旧两个名字。`engines.dsh` 是 `>=0.1.7-0`，0.2.1/0.2.2 系的桌面还挂旧名，所以是**加**不是**换**；
+- `VERDICTED_KEPT_MODULES` 加 `@deepseek-ai/dsh-tool-document`：它的 inject 是 `['tools','fs','workingDirectory','agents']`（与已收录的 `tool-office` 同形），源码里没有 `node:fs`/`spawn`/`execFile`，属于世界无关，**留**；
+- `verify-preset` 补 3 条新名拼写（包名、子路径、file URL）+ 1 条 document 存活用例，另加两条**方向**断言（两个 ptc 拼写都必须带移除判定；document 必须带保留判定而不是移除判定）。变异验证：删新名 → 4 红，删旧名 → 1 红，删 document 判定 → 1 红，把 document 判成移除 → 2 红。
+
+**同一次核查里另外两件事**（同类：验证工具跟着宿主漂移而静默降级）
+
+- `verify-client-ui` 读的 `packages/client/ui-primitives/src/icons/index.tsx` 在 `92bec1f0bf`（"move platform library sources under src/client"，2026-11-27）之后不存在了，那条**唯一**检查 W 按钮锚点几何的断言从 PASS 退化成 SKIP——恰好在宿主换代的时候停跑。改为两代候选路径（`src/client/icons` 优先，回落 `src/icons`），两种 checkout 都实测通过。
+- 卡片高度上限（`maxHeight`）此前**没有任何断言**：把它整行删掉，两套 client 套件全绿，而无头 Edge 实测 `createReachable: false`——按钮被挤出视口。现补一条「卡片追随视口而不是固定占比」的断言。
+
+**0.2.3-alpha.3 的实测记录（2026-11-29）**：桌面与 checkout 均为 `0.2.3-alpha.3`（`841f76d3c5`，tag `dsh-v0.2.3-alpha.3`），宿主包版本取自 `app.asar` 内的 `dsh/package.json`。插件加载为 `include:wsl-desktop-1120061242`、`fiberPhase: active`；`admit()` 形状仍为 `{ peer } | { rejection }`（asar 内无 `requestRejection`），即 COMPATIBILITY 上表所列的**新代**宿主；`bootstrap`/`listDistros`/`defaultDistro`/`resolveHome`/`listDir`/`health`/`wslPresetFor` 全部 HTTP 200。但 `/plugins/events` 在该宿主上返回 404（模块图已迁 Remote 服务，见上一节），所以「浏览器半边被投放」这一组仍按**不可测**处理。
+
 ## 发布预检
 
 仓库根的 `node scripts/release-check.mjs` 会在发布前检查：npm 登录、registry 最新版、目标版本是否已占用、本地/远端 tag、工作树、pnpm 的 `minimumReleaseAge` 窗口，以及隐私扫描（已跟踪文件里的密钥与本机路径、`npm pack` 清单里的测试产物）。它只读，不改任何东西；输出会直接给出下一步命令。

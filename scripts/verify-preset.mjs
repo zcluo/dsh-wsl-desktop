@@ -104,6 +104,20 @@ const SPELLINGS = [
   { name: '@deepseek-ai/dsh-tool-fs/src/index.ts', survives: true },
   { name: '@deepseek-ai/dsh-tool-pwsh-persistent-extra/src/index.ts', survives: true },
   { name: 'cordis:group', survives: true },
+  // The ptc row's SECOND spelling. Upstream renamed the package in harness
+  // `74cf97c265` ("scoped-tool-registries", 2026-11-27), which 0.2.3-alpha.3
+  // ships; the old spelling is what 0.2.1/0.2.2 mount. Both inject `ptcRuntime`
+  // and run model-authored programs through the host runtime, so both must be
+  // pruned — measured on 0.2.3-alpha.3: the old name is ABSENT from the asar and
+  // the new one survived `wsl-ptc` unclassified before this rule was widened.
+  { name: '@deepseek-ai/dsh-tool-registry-ptc', survives: false },
+  { name: '@deepseek-ai/dsh-tool-registry-ptc/src/index.ts', survives: false },
+  { name: 'file:///opt/x/@deepseek-ai/dsh-tool-registry-ptc/lib/index.js', survives: false },
+  // The document tool is NOT world-hostile: it injects
+  // `['tools','fs','workingDirectory','agents']` and reaches files through the
+  // `fs` service this plugin mounts, exactly like `tool-office`. It is a
+  // verdicted KEEP, so it must survive and must not be reported.
+  { name: '@deepseek-ai/dsh-tool-document', survives: true },
 ]
 const spellingOut = buildVariantPlugins(SPELLINGS.map((entry, index) => ({ id: `spelling-${index}`, name: entry.name })), MODULES)
 const keptSpellings = new Set(spellingOut.plugins.map((row) => row.name))
@@ -169,6 +183,19 @@ check('a verdicted-kept row is verdicted by the kept set',
   hasClassifierVerdict('@deepseek-ai/dsh-tool-web')
   && [...VERDICTED_KEPT_MODULES].every((module) => hasClassifierVerdict(module)),
   'every kept verdict resolves through the predicate')
+// Both ptc spellings, named explicitly. The generic spellings above prove the
+// REMOVAL behaviour; this proves the SET carries both, which is what a release
+// bump silently loses when upstream renames a package. The failure it prevents is
+// silent by construction: an unverdicted row is kept and only REPORTED, so on a
+// desktop whose operator never opens the preset report nothing looks wrong.
+check('both upstream spellings of the ptc row carry a removal verdict',
+  WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-executor-ptc')
+  && WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-registry-ptc'),
+  [...WORLD_MODULE_NAMES].filter((name) => name.includes('ptc')))
+check('the document tool carries a KEEP verdict, not a removal one',
+  VERDICTED_KEPT_MODULES.has('@deepseek-ai/dsh-tool-document')
+  && !WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-document'),
+  'it injects fs, not a host runtime — the tool-office shape')
 check('a non-tool module needs no verdict',
   !isToolFamilyModule('@deepseek-ai/dsh-persona') && !isToolFamilyModule('@deepseek-ai/dsh-compaction-basic'),
   'the family is narrow on purpose: a wide one would redden the gate over rows never in question')
