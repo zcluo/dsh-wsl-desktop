@@ -7,12 +7,12 @@
   "quality": "showcase",
   "specification": {
     "path": "docs/diagrams-src/architecture.json",
-    "sha256": "3287b99a467165b4ddd56ca058754da39c90385607c4a197c61824007bb1da40",
+    "sha256": "9e7dc9e9b93cc5ded5c234640896b4a5856ffaa9c3260300c93717738f01175a",
     "bytes": 10460
   },
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "47ab7640e87bca327cd14e61ee25ab3f3edbc693434e0fe4355dca77e960e656",
+    "sha256": "e32869f117ed4f484a45d1fa99eec5a5208ab8a24285d697e4a5990f9017b1ec",
     "bytes": 842896
   },
   "gates": {
@@ -46,7 +46,7 @@
     "eventKey": "archify@sha256:932d915f83fdbf44796cc6b20b085455a763491306e1b8dee92047e11dddc0ea"
   },
   "visualReview": "not-requested",
-  "durationMs": 9160,
+  "durationMs": 10743,
   "browserCheck": {
     "requested": true,
     "ran": true
