@@ -8,6 +8,8 @@
 
 | 插件版本 | 桌面版本 | 状态 | 依据 |
 |---|---|---|---|
+| 0.8.3 | 0.3.0-alpha.1 | 已实测；**live 门在修复前有 1 项 FAIL**（`tools.persistFence`，见下文「两处宿主变更」） | 离线门 25/27、0 失败（`verify-modules` / `verify-host-contract` 为声明跳过）；客户端 `verify-client-ui` 68、`verify-client-dom` 145 全绿。live 门 3 项 FAIL 降到 1 项：`fs.roundtrip` 与 `grep`/`glob` 由红转绿，剩下的是 0.2.3-alpha.4 引入的 `ctx.emit()` `AggregateError`——守卫仍拒绝，但记录的是一句固定的派发文案。本轮已改为解包 `.errors` 并补 7 条钉子，**live 重测待桌面重启**。`/plugins/events` 在该宿主返回 404，浏览器半边仍按**不可测**处理 |
+| 0.8.3 | 0.2.3-alpha.4 | 已实测（同一次核查的前一节点） | 在 alpha.4 上定位并修好了 writable-root 写入拒绝（`fs.roundtrip`），发布序列钉子改为按候选列表跨两代文件布局；`grep`/`glob` 在该版本上的"30 秒超时"经复核为**测量方法错误**（探针未传 cwd，搜索根成了整个 home 目录），真实 live 门通过 |
 | 0.8.3 | 0.2.3-alpha.3 | **已实测**（离线门 25/27 + live 门 `NO AUTOMATED FAILURES`） | 本轮只改 `lib/client.js`（弹框布局）与 `lib/wsl/preset.js`（ptc 改名 + `tool-document` 判定），**未触碰** fence / confinement / PTY / sandbox / 路由准入任一文件。图标 sprite、`headerActions` 类、`uiWorkspace` 服务、`admit()` 的 `{peer} \| {rejection}` 形状均在 asar 内逐项核对；`/plugins/events` 在该宿主返回 404，故“浏览器半边被投放”一组按**不可测**处理 |
 | 0.8.2 | 0.2.2-rc.5（npm/tag 构建）与 master 构建两代 | 已按源码核对，**未在 tag 构建的桌面上跑 live 门** | `inject` 只声明 `['webServer','connection']`，两者在每一代宿主上都由顶层插件提供；准入走 `admit`，缺失时回落 `requestRejection`；`auth: 'anonymous'` 在新代生效、旧代忽略。离线门钉住 inject 白名单与四种准入句柄的行为 |
 | 0.8.1 | 0.2.2-rc.5（仅 master 构建） | **已撤回（缺陷）** | `inject` 含 `'connection.authentication'`，该服务只存在于 master 构建；在所有 npm/tag 发布宿主上插件永久 `pending`，`apply()` 不执行。见下文「0.8.1 的致命缺陷」 |
@@ -168,6 +170,31 @@ wsl-ptc  unclassified: [tool-registry-ptc, tool-document]
 - 卡片高度上限（`maxHeight`）此前**没有任何断言**：把它整行删掉，两套 client 套件全绿，而无头 Edge 实测 `createReachable: false`——按钮被挤出视口。现补一条「卡片追随视口而不是固定占比」的断言。
 
 **0.2.3-alpha.3 的实测记录（2026-11-29）**：桌面与 checkout 均为 `0.2.3-alpha.3`（`841f76d3c5`，tag `dsh-v0.2.3-alpha.3`），宿主包版本取自 `app.asar` 内的 `dsh/package.json`。插件加载为 `include:wsl-desktop-1120061242`、`fiberPhase: active`；`admit()` 形状仍为 `{ peer } | { rejection }`（asar 内无 `requestRejection`），即 COMPATIBILITY 上表所列的**新代**宿主；`bootstrap`/`listDistros`/`defaultDistro`/`resolveHome`/`listDir`/`health`/`wslPresetFor` 全部 HTTP 200。但 `/plugins/events` 在该宿主上返回 404（模块图已迁 Remote 服务，见上一节），所以「浏览器半边被投放」这一组仍按**不可测**处理。
+
+### 0.2.3-alpha.4 至 0.3.0-alpha.1：两处宿主变更，一处是破坏性的（2026-12-12）
+
+两条都**不是** 0.3.0-alpha.1 新引入的：它们来自 `0.2.3-alpha.4`，只是插件当时没有采纳。升级到 0.3.0-alpha.1 后逐条核对 `docs/upgrade-guide/v0.2.3-alpha.4/` 的 21 条指南——`exec-host-rename`、`working-directory-context-plugin`、`session-state-map`、`session-projection-*`、`agent-creation-registry`、`ptc-bootstrap-protocol` 等**一条都没有命中**插件代码（`execHosts` / `toolExecHosts` / `exec.environment` / `ENVIRONMENT_*` / `sessionData` / `sessionActivities` / `evaluateState` / `bootstrapPath` 全部零命中），所以这次的漂移不在那份指南里。
+
+**① 破坏性的那条：`ctx.emit()` 的 `AggregateError`（指南 `v0.2.3-alpha.3/cordis-emit-error-isolation`）**
+
+`0.2.3-alpha.4` 起 `ctx.emit()` 会**跑完每个 listener**，把它们的同步异常合成一个 `AggregateError`，message 固定是 `one or more listeners of event "<名称>" failed`，真正的原因在 `.errors` 里。
+
+插件在 `lib/index.js` 的 `tools.persistFence` 行读的是 `error.message`，于是 live 门看到的是：
+
+```
+{"name":"tools.persistFence","refused":true,
+ "reason":"one or more listeners of event \"internal/dispatch\" failed"}
+```
+
+`refused: true` 说明守卫**确实拒绝了**，行为正确；坏掉的是**证据**：`verify-post-restart` 要求 reason 里出现 `persistent terminal sessions`，而这句固定文案既可能是"守卫正确拒绝"，也可能是"某个无关 listener 崩了"——两者读起来一模一样，这一行就再也分不出守卫是活着还是死了。用户侧同样受影响：终端会话开着时切沙箱模式，界面显示的是那句派发文案，而不是"请先关闭终端"。
+
+**处置**：新增 `failureMessage()`（`lib/wsl/errors.js`），按 `errors` 字段（不是 `instanceof`——异常跨插件边界，另一份运行时造的容器是同一个容器却过不了 `instanceof`）取出全部原因、按 listener 顺序拼接；`tools.persistFence` 改用它。不带容器的普通异常原样返回，空 `errors` 不算容器。`verify-world-errors` 补 7 条断言，变异实测：**去掉解包→4 条判红**，恢复后 23/23 通过。
+
+**② 写入拒绝：`replaceFile` 的重测问错了问题**
+
+详见 `docs/FS-FENCE.md`「同一组可写根这句话曾经是假的」一节：无参 `sandboxPolicy.resolve()` 拿到的是部署默认根 `C:\Users\zcluo`，不含任何 UNC 工作区，于是每个 WSL 工作区内的发布都被判越界。`0.2.3-alpha.4` 的 `existingDestination` 让 `replaceFile` 在**每次更新**上都跑，缺陷从偶发变成必然。改为用 `AsyncLocalStorage` 把本次调用的策略带下去；`fs.roundtrip` 在 alpha.4 与 0.3.0-alpha.1 上均实测恢复为 `hello from the wsl world`。
+
+**③ 一次误报，记录在案**：alpha.4 核查时我报告 `grep`/`glob` 精确 30 秒超时。复核结论是**测量方法错误**——临时探针调 selftest 时没传 `cwd`，`defaultWorkspaceUnc()` 返回发行版的 home，搜索根成了整个 `/home/zcluo`；直接实测同一 grep 向量在该目录上**超过 300 秒**仍未结束。真实 live 门传的是空的 scratch 目录，两个工具都通过。教训与 `verify-world-errors` 那条一致：**探针也要按真实调用方式构造输入**，否则测到的是探针自己的缺陷。
 
 ## 发布预检
 

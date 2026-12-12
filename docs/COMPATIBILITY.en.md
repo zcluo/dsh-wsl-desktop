@@ -9,6 +9,8 @@ The plugin decides whether a host is usable by probing capabilities at runtime, 
 | Plugin | Desktop | Status | Evidence |
 |---|---|---|---|
 | 0.8.3 | 0.2.3-alpha.3 | **measured** (offline gate 25/27 plus a live gate reporting `NO AUTOMATED FAILURES`) | This round changed only `lib/client.js` (dialog layout) and `lib/wsl/preset.js` (the ptc rename plus the `tool-document` verdict) and **touched none of** fence / confinement / PTY / sandbox / route admission. The icon sprite, the `headerActions` class, the `uiWorkspace` service and the `{peer} \| {rejection}` shape of `admit()` were each checked inside the asar; `/plugins/events` answers 404 on this host, so the "browser half is served" group stays **unmeasurable** |
+| 0.8.3 | 0.3.0-alpha.1 | measured; **the live gate had 1 FAIL before the fix** (`tools.persistFence`, see "Two host changes" below) | Offline gate 25/27 with 0 failures (`verify-modules` / `verify-host-contract` are declared skips); the client suites are green (`verify-client-ui` 68, `verify-client-dom` 145). The live gate went from 3 FAILs to 1: `fs.roundtrip` and `grep`/`glob` turned green, and what remains is the `ctx.emit()` `AggregateError` introduced in 0.2.3-alpha.4 — the guard still refuses, but records a fixed dispatch sentence. This round unwraps `.errors` and adds 7 pins; **the live re-run awaits a desktop restart**. `/plugins/events` answers 404 on this host, so the browser half stays **unmeasurable** |
+| 0.8.3 | 0.2.3-alpha.4 | measured (the previous node of the same check) | On alpha.4 the writable-root write refusal was located and fixed (`fs.roundtrip`), and the publication-sequence pin now spans two file layouts through a candidate list; the "30-second timeout" reported for `grep`/`glob` on that version turned out to be a **measurement error** (the probe passed no cwd, so the search root became the whole home directory) — the real live gate passes |
 | 0.8.2 | 0.2.2-rc.5 (both the npm/tag build and the master build) | source-verified; **the live gate was not run against a tag-built desktop** | `inject` declares only `['webServer','connection']`, both of which a top-level plugin provides on either generation; admission goes through `admit` with a `requestRejection` fallback; `auth: 'anonymous'` takes effect on the new generation and is ignored on the published one. The offline gate pins the inject allowlist and the behaviour of all four admission-handle shapes |
 | 0.8.1 | 0.2.2-rc.5 (master build only) | **withdrawn (defect)** | its `inject` named `'connection.authentication'`, a service only a master build provides; on every npm/tag host the plugin stays `pending` forever and `apply()` never runs. See "The fatal 0.8.1 defect" below |
 | 0.8.0 | 0.2.2-rc.5 (npm/tag build) | source-verified; **the last release of this plugin that activates on a published host** | `inject = ['webServer','connection']` (provided by both generations) and admission calls `requestRejection` (every published generation still has it), so it is usable **only on the published generation**; the route declares no `auth`, and the master generation defaults an omitted one to `required`, so on a master-built desktop 0.8.0 is refused before the handler runs (that is exactly why 0.8.1 added `auth: 'anonymous'`). Downgrading is the right first aid only for a published-generation desktop |
@@ -168,6 +170,31 @@ wsl-ptc  unclassified: [tool-registry-ptc, tool-document]
 - The card's height cap (`maxHeight`) had **no assertion at all**: deleting the line left both client suites green while headless Edge measured `createReachable: false` — the button pushed out of the viewport. A pin now requires the bound to follow the viewport rather than take a fixed share of it.
 
 **Measured on 0.2.3-alpha.3 (2026-11-29)**: both the desktop and the checkout are `0.2.3-alpha.3` (`841f76d3c5`, tag `dsh-v0.2.3-alpha.3`); host package versions were read from `dsh/package.json` inside `app.asar`. The plugin loads as `include:wsl-desktop-1120061242`, `fiberPhase: active`; `admit()` still answers `{ peer } | { rejection }` (no `requestRejection` in the asar), i.e. the **new-generation** host listed in the table above; `bootstrap` / `listDistros` / `defaultDistro` / `resolveHome` / `listDir` / `health` / `wslPresetFor` all answer HTTP 200. But `/plugins/events` answers 404 on this host (the module graph moved to the Remote service — see the previous section), so the "browser half is served" group stays **unmeasurable**.
+
+### 0.2.3-alpha.4 to 0.3.0-alpha.1: two host changes, one of them breaking (2026-12-12)
+
+Neither is new in 0.3.0-alpha.1: both come from `0.2.3-alpha.4`, and the plugin simply had not adopted them. After the upgrade I checked all 21 guides under `docs/upgrade-guide/v0.2.3-alpha.4/` — `exec-host-rename`, `working-directory-context-plugin`, `session-state-map`, `session-projection-*`, `agent-creation-registry`, `ptc-bootstrap-protocol` and the rest **hit nothing** in the plugin (`execHosts` / `toolExecHosts` / `exec.environment` / `ENVIRONMENT_*` / `sessionData` / `sessionActivities` / `evaluateState` / `bootstrapPath` all have zero occurrences), so this drift is not in that guide set.
+
+**① The breaking one: `ctx.emit()`'s `AggregateError` (guide `v0.2.3-alpha.3/cordis-emit-error-isolation`)**
+
+Since `0.2.3-alpha.4`, `ctx.emit()` **runs every listener** and reports their synchronous throws as one `AggregateError` whose message is fixed spelling (`one or more listeners of event "<name>" failed`), with the real reasons in `.errors`.
+
+The plugin's `tools.persistFence` row in `lib/index.js` read `error.message`, so the live gate saw:
+
+```
+{"name":"tools.persistFence","refused":true,
+ "reason":"one or more listeners of event \"internal/dispatch\" failed"}
+```
+
+`refused: true` means the guard **did refuse** — the behaviour is correct. What broke is the **evidence**: `verify-post-restart` requires `persistent terminal sessions` in the reason, and that fixed sentence can equally mean "the guard refused correctly" or "an unrelated listener crashed", so the row can no longer tell a live guard from a dead one. Users are affected the same way: switching sandbox mode while a terminal session is open shows the dispatch sentence rather than "close the terminal first".
+
+**Fix**: `failureMessage()` (`lib/wsl/errors.js`) reads the causes out of `errors` (detected on the field rather than `instanceof` — the throw crosses a plugin boundary, and a container built by another copy of the runtime is the same container while failing an `instanceof` test) and joins them in listener order; `tools.persistFence` uses it. A plain exception passes through untouched, and an empty `errors` is not treated as a container. `verify-world-errors` gains 7 assertions; measured: **removing the unwrapping reddens 4**, restoring it gives 23/23 passing.
+
+**② The write refusal: `replaceFile`'s re-test asked the wrong question**
+
+See the "The same writable roots was false until 2026-12-12" section in `docs/FS-FENCE.en.md`: the argument-less `sandboxPolicy.resolve()` answers the deployment default root `C:\Users\zcluo`, which contains no UNC workspace, so every publication inside a WSL workspace read as out of bounds. `0.2.3-alpha.4`'s `existingDestination` made `replaceFile` run on **every update**, turning an occasional defect into a certain one. The fix carries this call's policy down through `AsyncLocalStorage`; `fs.roundtrip` measured `hello from the wsl world` again on both alpha.4 and 0.3.0-alpha.1.
+
+**③ One false report, on the record**: during the alpha.4 check I reported `grep`/`glob` timing out at exactly 30 seconds. Re-checking showed a **measurement error** — the temporary probe called the selftest without a `cwd`, and `defaultWorkspaceUnc()` returns the distribution's home, so the search root became the whole of `/home/zcluo`; running the same grep vector there directly **ran past 300 seconds**. The real live gate passes an empty scratch directory and both tools pass. The lesson matches the `verify-world-errors` rule: **a probe must build its input the way the real caller does**, or it measures its own defect.
 
 ## Release preflight
 
