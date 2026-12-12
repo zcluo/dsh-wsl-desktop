@@ -12,6 +12,7 @@ import { detailText } from './detail.mjs'
 import { checkLinuxPath, listLinuxDir, resolveDistroHome } from '../lib/wsl/world.js'
 import { listDistros } from '../lib/wsl/distros.js'
 import { WslDomainError } from '../lib/wsl/errors.js'
+import { failureMessage } from '../lib/wsl/errors.js'
 import { browserFailure, routeErrorFor } from '../lib/route-errors.js'
 
 const checker = makeChecker({ pass: 'PASS', detail: (value) => detailText(value).slice(0, 300) })
@@ -151,6 +152,40 @@ console.log('\nresolveDistroHome')
   })
   check('the default user resolves through id -un, then getent',
     answer.user === 'me' && answer.home === '/home/me', answer)
+}
+
+console.log('\nfailureMessage: the cause, not the dispatch')
+{
+  // The container DSH raises since 0.2.3-alpha.4 for a listener that throws during an
+  // event dispatch (`ctx.emit()`, upgrade-guide `cordis-emit-error-isolation`). Its
+  // message is FIXED spelling, so a reader that stops there reports the dispatch and
+  // never the reason — which is how a guard that refused correctly and a listener that
+  // crashed for an unrelated reason come to read identically.
+  const guard = new Error('cannot change sandbox mode while a persistent terminal session is open')
+  const wrapped = new AggregateError([guard], 'one or more listeners of event "internal/dispatch" failed')
+  check('a dispatch container is unwrapped to the listener\'s own sentence',
+    failureMessage(wrapped) === guard.message, failureMessage(wrapped))
+  check('the container\'s own spelling is NOT what a reader gets',
+    failureMessage(wrapped) !== wrapped.message, failureMessage(wrapped))
+  // Several listeners can throw; one message must not hide another.
+  const second = new Error('the agent fiber is dead')
+  const many = new AggregateError([guard, second], 'one or more listeners of event "internal/dispatch" failed')
+  check('every cause is reported, in listener order',
+    failureMessage(many) === `${guard.message}; ${second.message}`, failureMessage(many))
+  // The shape is detected on `errors`, not on `instanceof`: the throw crosses a plugin
+  // boundary, and a container built by another copy of the runtime is the same container
+  // while failing an `instanceof` test. This stands in for that copy.
+  const foreign = { name: 'AggregateError', message: wrapped.message, errors: [guard] }
+  check('a container from another runtime copy is unwrapped too',
+    failureMessage(foreign) === guard.message, failureMessage(foreign))
+  // A plain failure must pass through untouched: the guard is not always wrapped, and a
+  // helper that discarded an ordinary message would hide the only diagnostic there is.
+  check('an unwrapped failure keeps its own message',
+    failureMessage(guard) === guard.message, failureMessage(guard))
+  check('a non-Error value is stringified rather than lost',
+    failureMessage('plain text') === 'plain text' && failureMessage(undefined) === 'undefined')
+  check('an empty errors list is not treated as a container',
+    failureMessage(Object.assign(new Error('its own reason'), { errors: [] })) === 'its own reason')
 }
 
 console.log(`\n${checker.passed} passed, ${checker.failures} failed`)
