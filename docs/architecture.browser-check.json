@@ -6,10 +6,10 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66",
+  "deliveryReceiptId": "1f3bb731-ede8-484d-bf43-f8ee05606497",
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+    "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
     "bytes": 842896
   },
   "state": {

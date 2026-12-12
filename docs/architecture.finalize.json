@@ -5,15 +5,15 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-29T10:13:56.918Z",
+  "startedAt": "2026-12-12T05:56:19.774Z",
   "specification": {
     "path": "docs/diagrams-src/architecture.json",
-    "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
+    "sha256": "2a37e356c718bbd032abeeed598aad769997783b530020aea1acd2cc5ad2b053",
     "bytes": 10460
   },
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+    "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
     "bytes": 842896
   },
   "stages": {
@@ -40,7 +40,7 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
+          "sha256": "2a37e356c718bbd032abeeed598aad769997783b530020aea1acd2cc5ad2b053",
           "bytes": 10460
         },
         "validation": {
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 2039,
+      "durationMs": 2084,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -72,18 +72,18 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66",
+        "receiptId": "1f3bb731-ede8-484d-bf43-f8ee05606497",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "docs/diagrams-src/architecture.json",
         "output": "docs/architecture.html",
         "specification": {
-          "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
+          "sha256": "2a37e356c718bbd032abeeed598aad769997783b530020aea1acd2cc5ad2b053",
           "bytes": 10460
         },
         "artifact": {
-          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+          "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
           "bytes": 842896
         },
         "validation": {
@@ -97,7 +97,7 @@
         "evidence": {
           "verified": true,
           "repository": "https://github.com/zcluo/dsh-wsl-desktop",
-          "revision": "00cbc21eed4012d20c454562e585890db8f448c9",
+          "revision": "88fb008ca6257f7a55dd1cf8bfe63c8d85a1ebce",
           "references": 13
         },
         "update": {
@@ -116,7 +116,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 592,
+      "durationMs": 483,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -128,7 +128,7 @@
         "ok": true,
         "file": "docs/architecture.html",
         "artifact": {
-          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+          "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
           "bytes": 842896
         },
         "checks": [
@@ -359,13 +359,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66"
+        "deliveryReceiptId": "1f3bb731-ede8-484d-bf43-f8ee05606497"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 6491,
+      "durationMs": 6389,
       "command": [
         "nodejs/node.exe",
         ".superpowers/archify-3.2.0/extracted/archify/bin/archify.mjs",
@@ -383,10 +383,10 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "59bfea71-ab0d-4e40-abe9-c8c755bafb66",
+        "deliveryReceiptId": "1f3bb731-ede8-484d-bf43-f8ee05606497",
         "artifact": {
           "path": "docs/architecture.html",
-          "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+          "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
           "bytes": 842896
         },
         "state": {
@@ -1085,19 +1085,19 @@
     "browserCheckReceipt": "docs/architecture.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-11-29T10:14:07.305Z",
-  "durationMs": 10387,
+  "finishedAt": "2026-12-12T05:56:29.774Z",
+  "durationMs": 10000,
   "update": {
     "status": "update_available",
     "installedVersion": "3.2.0",
-    "availableVersion": "3.3.2",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.2",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
-    "summary": "Includes archify-pr in default installs, adds offline in-page update notices with Agent prompts, speeds slow update checks, and polishes PR diagrams.",
-    "checkedAt": "2026-11-28T12:38:06.041Z",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-12T05:54:41.385Z",
     "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.2. A previous check at 2026-11-28T12:38:06.041Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.2. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:932d915f83fdbf44796cc6b20b085455a763491306e1b8dee92047e11dddc0ea"
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-12T05:54:41.385Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   }
 }

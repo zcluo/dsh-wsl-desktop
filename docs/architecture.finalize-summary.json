@@ -7,12 +7,12 @@
   "quality": "showcase",
   "specification": {
     "path": "docs/diagrams-src/architecture.json",
-    "sha256": "77e881adad4fc668e9e3c7821018a7a4d4feb4eb3db5cc7ece8dfe6ade0c0d02",
+    "sha256": "2a37e356c718bbd032abeeed598aad769997783b530020aea1acd2cc5ad2b053",
     "bytes": 10460
   },
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "5a8a830fe05c7ec3df586f074fe7a9e63364cf24f65cf44ca67960d30825959e",
+    "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
     "bytes": 842896
   },
   "gates": {
@@ -35,18 +35,18 @@
   "update": {
     "status": "update_available",
     "installedVersion": "3.2.0",
-    "availableVersion": "3.3.2",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.2",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
-    "summary": "Includes archify-pr in default installs, adds offline in-page update notices with Agent prompts, speeds slow update checks, and polishes PR diagrams.",
-    "checkedAt": "2026-11-28T12:38:06.041Z",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-12T05:54:41.385Z",
     "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.2. A previous check at 2026-11-28T12:38:06.041Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.2. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:932d915f83fdbf44796cc6b20b085455a763491306e1b8dee92047e11dddc0ea"
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-12T05:54:41.385Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   },
   "visualReview": "not-requested",
-  "durationMs": 10387,
+  "durationMs": 10000,
   "browserCheck": {
     "requested": true,
     "ran": true
