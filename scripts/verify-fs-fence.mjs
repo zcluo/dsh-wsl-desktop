@@ -253,6 +253,35 @@ check('the distro segment stays case-insensitive even when the path is not',
 check('a share root folds whole (the synthesized Linux path "/" is not in the string)',
   isLexicallyUnderHost(joinWslUnc(distro.toUpperCase(), '/'), joinWslUnc(distro, '/'), { caseSensitive: true }) === true)
 
+// WHY the publication's policy source matters, measured on the real share rather than
+// argued from the source: a target inside this distribution's workspace is contained by a
+// policy that names that workspace, and NOT contained by one that names the deployment
+// default. The two policies are what the fixed code chooses between, so this row is the
+// behavioural half of the structural pins below — if a future edit goes back to the
+// sessionless resolve, the refusal it produces is exactly this second answer.
+//
+// The target has to sit OUTSIDE the distribution's /tmp: every `workspace-write` policy
+// grants that directory unconditionally (`writableHostRootsFor`), so a probe under it is
+// contained by BOTH policies and the row would assert nothing. The fixture root lives
+// under /tmp, which is why this probe names the distribution's own home instead.
+{
+  const probeTarget = joinWslUnc(distro, `home/${resolveLinuxUser()}/publication-policy-probe.txt`)
+  const workspaceUnc = joinWslUnc(distro, `home/${resolveLinuxUser()}`)
+  const perCallRoots = writableHostRootsFor({ mode: 'workspace-write', workspaceRoot: workspaceUnc }, distro)
+  const sessionlessRoots = writableHostRootsFor({ mode: 'workspace-write', workspaceRoot: pluginRoot }, distro)
+  let perCallContained = false
+  for (const candidate of perCallRoots) {
+    if (await isUnderHost(probeTarget, candidate)) { perCallContained = true; break }
+  }
+  let sessionlessContained = false
+  for (const candidate of sessionlessRoots) {
+    if (await isUnderHost(probeTarget, candidate)) { sessionlessContained = true; break }
+  }
+  check('a UNC workspace root contains its own files, and a host root does not',
+    perCallContained === true && sessionlessContained === false,
+    `per-call=${perCallContained} sessionless=${sessionlessContained} target=${probeTarget}`)
+}
+
 // The publication re-tests containment, so a component swapped AFTER `checkedTarget` is
 // still refused. Why it has to live in the primitive: a rename through such a component
 // lands the FILE at the link's target (docs/FS-FENCE.md, the rename FACT), so the window
@@ -270,17 +299,33 @@ const replaceBody = (() => {
 check('the publication re-tests containment before it renames',
   replaceBody.includes('isUnderHost') && replaceBody.includes('FS_SANDBOX_DENIED'),
   'a component swapped between the entry check and the publication is invisible to the entry check; the rename then lands CONTENT at the link target (measured FACT), so the refusal has to happen here')
-// The primitive's signature is `(replaced: string, replacement: string)`, so no per-call
-// context can reach it — a snapshot would have to live on `this`, where every concurrent
-// write shares it and task B's roots would judge task A's publication. Resolving at the
-// syscall is also the sounder semantic: the re-test answers "is this inside a writable root
-// RIGHT NOW", so a policy narrowed since the entry check refuses the write instead of being
-// overridden by a stale grant.
-check('the publication resolves the policy itself instead of sharing instance state',
-  replaceBody.includes('sandboxPolicy.resolve()')
-    && !replaceBody.includes('publicationRoots')
-    && !fsSource.includes('this.publicationRoots'),
-  'an instance-level snapshot is shared by concurrent writes, so one call could judge another call\'s publication; and a policy that narrowed after the entry check must refuse, not be ignored')
+// The policy the re-test judges by. It MUST be the one this write's caller stamped: the
+// per-call policy carries the caller's own workspace root, and an argument-less
+// `resolve()` answers a DIFFERENT question. With no request there is no session, so the
+// answer is the deployment default root — `C:\Users\<user>` on this machine — which names
+// no share at all, so every publication inside a WSL workspace is refused while the same
+// write passes its entry check. Measured on 0.2.3-alpha.4: `fs.roundtrip` failed with
+// "the destination left the writable roots between the check and the publication".
+//
+// The carrier is an async-local, not an instance field: an instance field is shared by
+// concurrent writes, so task B's roots would judge task A's publication. That hazard is
+// what the original argument-less resolve avoided, and the async-local keeps it avoided
+// while answering the right question.
+check('the publication judges by the caller\'s own policy, not a sessionless resolve',
+  // The carried policy is read first, and the sessionless resolve survives only as the
+  // fallback for a caller that carries none (its behaviour must not change silently).
+  /const\s+carried\s*=\s*publicationPolicy\.getStore\(\)/u.test(replaceBody)
+    && /const\s+policy\s*=\s*carried\s*\?\?\s*this\.ctx\.sandboxPolicy\.resolve\(\)/u.test(replaceBody),
+  'the re-test answers "inside a writable root RIGHT NOW", but the roots must be the CALLER\'s; a sessionless resolve names the deployment default, which contains no UNC workspace')
+check('the carried policy is delivered by an async-local, never an instance field',
+  fsSource.includes('new AsyncLocalStorage()')
+    && !fsSource.includes('this.publicationRoots')
+    && !/\bthis\.\w*[Pp]olicy\s*=\s*policy\b/u.test(fsSource),
+  'an instance-level snapshot is shared by concurrent writes, so one call could judge another call\'s publication')
+check('both publication entry points carry the policy down to the syscall',
+  fsSource.includes('withPublicationPolicy(\n      sandboxPolicy,')
+    && (fsSource.match(/withPublicationPolicy\(\s*\n?\s*sandboxPolicy,/gu) ?? []).length >= 2,
+  'a mutation that reaches replaceFile without the async-local falls back to the sessionless answer, which is the defect')
 check('the publication lets danger-full-access through untouched',
   replaceBody.includes("policy.mode !== 'danger-full-access'"),
   'that mode is unfenced by contract at the entry check too; re-testing it here would refuse a write the caller was granted')
@@ -651,12 +696,40 @@ if (junctionReady) {
 // the FUNCTION and not at the `const directory` line.
 // ---------------------------------------------------------------------------
 console.log('\nthe cost claim: the publication aborts before anything else')
-const publicationSource = join(checkout, 'packages', 'fs', 'fs-local', 'src', 'fsio.ts')
+/**
+ * Where a harness generation keeps the atomic-write sequence, newest first.
+ *
+ * The sequence itself has not changed; the FILE has. Up to 0.2.3-alpha.3 it was
+ * `writeFileAtomic` in `packages/fs/fs-local/src/fsio.ts`. Harness `f4a6cb3993`
+ * ("run tools in remote execution environments") moved the publication into the
+ * shared `@deepseek-ai/dsh-util-file-operations` package, where it is `publish()`
+ * inside `fileOperation()` — `fs-local` now delegates to it and no longer carries
+ * `writeFileAtomic` at all (measured on 0.2.3-alpha.4: 0 occurrences in fsio.ts).
+ *
+ * Both layouts are tried, newest first, so a checkout of either generation pins the
+ * sequence it actually ships. The alternative — deleting the pins — would retire the
+ * only structural evidence for the zero-cost half of the escape rule exactly when the
+ * upstream moved it.
+ * @returns {{ path: string, layout: 'writeFileAtomic'|'fileOperation' }[]} candidates.
+ */
+function publicationCandidates() {
+  return [
+    { path: join(checkout, 'packages', 'util', 'file-operations', 'src', 'index.ts'), layout: 'fileOperation' },
+    { path: join(checkout, 'packages', 'fs', 'fs-local', 'src', 'fsio.ts'), layout: 'writeFileAtomic' },
+  ]
+}
+let publicationSource = null
+let publicationLayout = null
 let publicationCode = null
-try {
-  publicationCode = blankLiterals(readFileSync(publicationSource, 'utf8'))
-} catch {
-  publicationCode = null
+for (const candidate of publicationCandidates()) {
+  try {
+    publicationCode = blankLiterals(readFileSync(candidate.path, 'utf8'))
+    publicationSource = candidate.path
+    publicationLayout = candidate.layout
+    break
+  } catch {
+    /* try the next generation's path */
+  }
 }
 /**
  * The two assertions the publication-sequence arm evaluates, named here so the SKIP
@@ -678,9 +751,32 @@ if (publicationCode === null) {
   console.log(`        NOT EVALUATED (${PUBLICATION_CHECKS.length} checks): ${PUBLICATION_CHECKS.map((label) => `"${label}"`).join('; ')}`)
   console.log('        Remedy: set DSH_CHECKOUT to the harness checkout, or place it beside this repo, then re-run.')
 } else {
-  const functionStart = publicationCode.indexOf('export async function writeFileAtomic(')
-  const anchor = publicationCode.indexOf('const directory = dirname(absolutePath)')
-  const callText = 'mkdir(directory, { recursive: true })'
+  // The two layouts spell the same three facts differently; everything the pins
+  // assert is about the FACTS, so each layout contributes its own spellings rather
+  // than the pins carrying one generation's identifiers.
+  //
+  //   fact                fsio.ts (≤0.2.3-alpha.3)        file-operations (0.2.3-alpha.4+)
+  //   enclosing function  `export async function          `const publish = async (`
+  //                        writeFileAtomic(`
+  //   parent-binding line `const directory =               `const directory = P.dirname(path)`
+  //                        dirname(absolutePath)`
+  //   the mkdir call      `mkdir(directory, …)`            `fs.mkdir(directory, …)`
+  //   the staging rename  `await rename(tempPath,          `await fs.rename(tempPath, path)`
+  //                        absolutePath)`
+  const shape = publicationLayout === 'fileOperation'
+    ? {
+      functionStart: publicationCode.indexOf('const publish = async ('),
+      anchor: publicationCode.indexOf('const directory = P.dirname(path)'),
+      callText: 'fs.mkdir(directory, { recursive: true })',
+      stagingBody: ['fs.mkdir(stagingDir, { mode: 0o700 })', 'await fs.rename(tempPath, path)'],
+    }
+    : {
+      functionStart: publicationCode.indexOf('export async function writeFileAtomic('),
+      anchor: publicationCode.indexOf('const directory = dirname(absolutePath)'),
+      callText: 'mkdir(directory, { recursive: true })',
+      stagingBody: ['mkdir(stagingDir, { mode: 0o700 })', 'await rename(tempPath, absolutePath)'],
+    }
+  const { functionStart, anchor, callText } = shape
   const createDirectory = publicationCode.indexOf(callText, functionStart === -1 ? 0 : functionStart)
   const callEnd = createDirectory === -1 ? -1 : createDirectory + callText.length
   // The call must be awaited and must NOT be reachable by any catch that could swallow
@@ -810,9 +906,8 @@ if (publicationCode === null) {
   const guardedEnd = guarded === -1 ? -1 : publicationCode.indexOf('\n}\n', guarded)
   const guardedBody = guarded === -1 || guardedEnd === -1 ? '' : publicationCode.slice(guarded, guardedEnd)
   check(PUBLICATION_CHECKS[1],
-    guardedBody.includes('mkdir(stagingDir, { mode: 0o700 })')
-      && guardedBody.includes('await rename(tempPath, absolutePath)'),
-    `guarded region ${guardedBody.length} chars at ${guarded} (${publicationSource})`)
+    shape.stagingBody.every((fragment) => guardedBody.includes(fragment)),
+    `guarded region ${guardedBody.length} chars at ${guarded} (${publicationSource}) — expected ${JSON.stringify(shape.stagingBody)}`)
 }
 
 // The reason containment runs in the HOST namespace: in the Linux namespace
