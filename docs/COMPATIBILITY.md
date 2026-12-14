@@ -8,6 +8,7 @@
 
 | 插件版本 | 桌面版本 | 状态 | 依据 |
 |---|---|---|---|
+| 0.8.4 | 0.3.0-rc.1 | **已实测**（离线门 25/27、live 门 `NO AUTOMATED FAILURES`） | 本周期 `docs/upgrade-guide/v0.3.0-alpha.1/` **只有一条**指南 `client-ui-rewind-removed`（移除实验性 `rewind` bundle、`ctx.rewind` 服务与 `rewind` Remote），插件对其零引用，不适用。运行时 `bootstrap` 报 0.8.4，`capabilities.features` 六项齐全、`missing` 为空；receipt `liveRan: true`、`counts.failed: 0`。0.8.4 的两个修复（发布策略取自调用方、守卫原因解包）在 rc.1 上逐条仍为 PASS，说明 `ctx.emit()` 的 `AggregateError` 行为未回退。`/plugins/events` 仍返回 404，浏览器半边按**不可测**处理 |
 | 0.8.3 | 0.3.0-alpha.1 | 已实测；**live 门在修复前有 1 项 FAIL**（`tools.persistFence`，见下文「两处宿主变更」） | 离线门 25/27、0 失败（`verify-modules` / `verify-host-contract` 为声明跳过）；客户端 `verify-client-ui` 68、`verify-client-dom` 145 全绿。live 门 3 项 FAIL 降到 1 项：`fs.roundtrip` 与 `grep`/`glob` 由红转绿，剩下的是 0.2.3-alpha.4 引入的 `ctx.emit()` `AggregateError`——守卫仍拒绝，但记录的是一句固定的派发文案。本轮已改为解包 `.errors` 并补 7 条钉子，**live 重测待桌面重启**。`/plugins/events` 在该宿主返回 404，浏览器半边仍按**不可测**处理 |
 | 0.8.3 | 0.2.3-alpha.4 | 已实测（同一次核查的前一节点） | 在 alpha.4 上定位并修好了 writable-root 写入拒绝（`fs.roundtrip`），发布序列钉子改为按候选列表跨两代文件布局；`grep`/`glob` 在该版本上的"30 秒超时"经复核为**测量方法错误**（探针未传 cwd，搜索根成了整个 home 目录），真实 live 门通过 |
 | 0.8.3 | 0.2.3-alpha.3 | **已实测**（离线门 25/27 + live 门 `NO AUTOMATED FAILURES`） | 本轮只改 `lib/client.js`（弹框布局）与 `lib/wsl/preset.js`（ptc 改名 + `tool-document` 判定），**未触碰** fence / confinement / PTY / sandbox / 路由准入任一文件。图标 sprite、`headerActions` 类、`uiWorkspace` 服务、`admit()` 的 `{peer} \| {rejection}` 形状均在 asar 内逐项核对；`/plugins/events` 在该宿主返回 404，故“浏览器半边被投放”一组按**不可测**处理 |
