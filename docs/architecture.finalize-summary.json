@@ -7,12 +7,12 @@
   "quality": "showcase",
   "specification": {
     "path": "docs/diagrams-src/architecture.json",
-    "sha256": "2a37e356c718bbd032abeeed598aad769997783b530020aea1acd2cc5ad2b053",
+    "sha256": "ac87bb7f9f2119d474a5fdd2fb070c703917dce0b40ee5cbe74d1528c72ef570",
     "bytes": 10460
   },
   "artifact": {
     "path": "docs/architecture.html",
-    "sha256": "c6d26e58a5fa9f52f7e96328fa3f6ce3a72d221d1facb7637d15ea018e9de888",
+    "sha256": "5ef4ff9ae3dfa6fb111dc7cfcaac1aba0635542f3d8ca7365ab59da6e0b23a09",
     "bytes": 842896
   },
   "gates": {
@@ -39,14 +39,14 @@
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
     "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-12T05:54:41.385Z",
-    "source": "cache",
+    "checkedAt": "2026-12-17T13:46:05.533Z",
+    "source": "network",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-12T05:54:41.385Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
     "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   },
   "visualReview": "not-requested",
-  "durationMs": 10000,
+  "durationMs": 4799,
   "browserCheck": {
     "requested": true,
     "ran": true
