@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { detailText } from './detail.mjs'
-import { buildVariantPlugins, buildWorldGroup, hasClassifierVerdict, isHostWorldModule, isToolFamilyModule, VERDICTED_KEPT_MODULES, WORLD_MODULE_NAMES, WORLD_ROWS, WSL_PERSONA_SENTENCE } from '../lib/wsl/preset.js'
+import { buildVariantPlugins, buildWorldGroup, hasClassifierVerdict, isHostWorldModule, isToolFamilyModule, routerStaysWorldAgnostic, VERDICTED_ROUTER_MODULES, WORLD_INDEPENDENT_TOOLS, VERDICTED_KEPT_MODULES, WORLD_MODULE_NAMES, WORLD_ROWS, WSL_PERSONA_SENTENCE } from '../lib/wsl/preset.js'
 
 const checker = makeChecker({
   pass: 'PASS',
@@ -192,6 +192,52 @@ check('both upstream spellings of the ptc row carry a removal verdict',
   WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-executor-ptc')
   && WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-registry-ptc'),
   [...WORLD_MODULE_NAMES].filter((name) => name.includes('ptc')))
+
+console.log('\nthe tool-registry row keeps a CONDITIONAL verdict')
+// Harness 0.3.0-rc.3 shipped the `chat` preset, and the plugin derives a variant per
+// host preset — so a fifth variant `wsl-chat` appeared carrying
+// `@deepseek-ai/dsh-tool-registry-native`. Measured 2026-12-17: the live gate's "no
+// preset row survived without a classifier verdict" reddened on it while every
+// offline suite stayed green, because `verify-preset` did not know the `chat` preset.
+//
+// The row is a REGISTRY, not a tool: it mounts tool definitions the preset already
+// declares, filtered by `config.allow`. Its measured source injects only `['tools']`
+// and carries no `node:fs`, no `child_process`, no `spawn` and no `execFile`, so the
+// MODULE is world-agnostic; what decides its safety is which tools it lets through.
+// Hence the conditional verdict, and hence these four rows rather than a set entry.
+const ROUTER = '@deepseek-ai/dsh-tool-registry-native'
+/** The `chat` preset's own row, restated from `presets/chat.patch.yml`. */
+const chatRouter = { id: 'tool-registry-native', name: ROUTER, config: { allow: ['web_search', 'web_fetch'] } }
+const chatOut = buildVariantPlugins([{ id: 'persona', name: '@deepseek-ai/dsh-persona' }, chatRouter], MODULES)
+check('the chat preset\'s registry row carries a verdict, so nothing is reported',
+  Array.isArray(chatOut.unclassified) && chatOut.unclassified.length === 0, chatOut.unclassified)
+check('and it is kept, not dropped — the chat variant needs it',
+  chatOut.plugins.some((row) => row.id === 'tool-registry-native'),
+  chatOut.plugins.map((row) => row.id))
+check('the verdict is NOT the unconditional kept set (its safety depends on config)',
+  !VERDICTED_KEPT_MODULES.has(ROUTER) && VERDICTED_ROUTER_MODULES.has(ROUTER)
+  && !hasClassifierVerdict(ROUTER),
+  'a set entry would say "world-agnostic", which is only true while the allow-list is narrow')
+// The mutant this verdict exists for: the same module, allowed to offer a tool that
+// reaches the distribution. Keeping it in silence is exactly the leak the classifier
+// prevents, so a widened list has to be REPORTED.
+const widened = buildVariantPlugins([
+  { id: 'tool-registry-native', name: ROUTER, config: { allow: ['web_search', 'bash'] } },
+], MODULES)
+check('a widened allow-list reddens the report instead of passing',
+  widened.unclassified.length === 1 && widened.unclassified[0]?.id === 'tool-registry-native',
+  widened.unclassified)
+// No `allow` at all offers whatever the preset mounted — the widest case of all.
+const unrestricted = buildVariantPlugins([{ id: 'tool-registry-native', name: ROUTER }], MODULES)
+check('a registry with no allow-list is reported too',
+  unrestricted.unclassified.length === 1, unrestricted.unclassified)
+check('an allow-list naming only world-independent tools is accepted',
+  routerStaysWorldAgnostic({ allow: ['web_fetch'] }) === true
+  && [...WORLD_INDEPENDENT_TOOLS].every((tool) => WORLD_INDEPENDENT_TOOLS.has(tool)),
+  [...WORLD_INDEPENDENT_TOOLS])
+check('an empty allow-list is refused rather than read as "offers nothing"',
+  routerStaysWorldAgnostic({ allow: [] }) === false && routerStaysWorldAgnostic({}) === false,
+  'a later edit adding one tool is the failure this verdict exists to catch')
 check('the document tool carries a KEEP verdict, not a removal one',
   VERDICTED_KEPT_MODULES.has('@deepseek-ai/dsh-tool-document')
   && !WORLD_MODULE_NAMES.has('@deepseek-ai/dsh-tool-document'),
