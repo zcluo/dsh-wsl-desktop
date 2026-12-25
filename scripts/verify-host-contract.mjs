@@ -26,6 +26,7 @@ import {
   probeClient,
   probeHost,
   resetContractCache,
+  workspaceDirectory,
 } from '../lib/host/contract.js'
 import { FEATURE_IDS } from '../lib/protocol.js'
 
@@ -275,6 +276,56 @@ function fakeHost(omit = null) {
     degraded.features.picker === 'degraded' && degraded.features['session-create'] === 'degraded', degraded)
   check('the degraded client probe names the missing symbol',
     degraded.missing.some((entry) => entry.id === 'remote.session.create'), degraded.missing)
+}
+
+console.log('\nthe Workspace directory across host generations')
+// DSH 0.4.0-alpha.1 removed `path` from the `Workspace` entity and moved the
+// directory into the environment the workspace owns. Measured 2026-12-25: both
+// routes answered `undefined` and the live gate's "a workspace is registered under
+// the UNC spelling" row reddened while every offline suite stayed green — nothing
+// offline builds a host workspace entity, so only the live row could see it.
+//
+// No upgrade guide covers the removal, so these rows pin the host's own shapes:
+// `workspace/src/types.ts` for the 0.4 entity and
+// `workspace/src/environments.ts:163` for `mainDirectory`. Both generations are
+// exercised because `engines.dsh` is `>=0.1.7-0` — dropping the old spelling would
+// break a desktop from the 0.3 line, and that break would look exactly like this one.
+{
+  const oldEntity = { id: 'w1', path: '\\\\wsl.localhost\\debian\\home\\me' }
+  const newEntity = { id: 'w2', defaultEnvironmentId: 'env-1' }
+  /** A host registry of each generation: only 0.4 has `environments`. */
+  const newRegistry = { environments: { mainDirectory: (id) => (id === 'env-1' ? '\\\\wsl.localhost\\debian\\home\\me' : 'MISS') } }
+  const oldRegistry = {}
+  check('a 0.3 entity\'s own path is answered as-is',
+    workspaceDirectory(oldRegistry, oldEntity) === oldEntity.path,
+    workspaceDirectory(oldRegistry, oldEntity))
+  check('a 0.4 entity is answered through its default environment',
+    workspaceDirectory(newRegistry, newEntity) === '\\\\wsl.localhost\\debian\\home\\me',
+    workspaceDirectory(newRegistry, newEntity))
+  check('the environment is looked up by the entity\'s OWN id',
+    workspaceDirectory(newRegistry, { defaultEnvironmentId: 'env-other' }) === 'MISS',
+    'a hardcoded or first-environment lookup would answer the wrong directory')
+  // The degradation, not a crash: an entity from neither generation, and a 0.4
+  // entity with no `environments` accessor on the registry.
+  check('an entity from neither generation answers undefined rather than throwing',
+    workspaceDirectory(newRegistry, { id: 'w3' }) === undefined
+    && workspaceDirectory(oldRegistry, newEntity) === undefined,
+    'the route keeps its current degradation instead of inventing a spelling')
+  check('an empty path string is not mistaken for an answer',
+    workspaceDirectory(oldRegistry, { path: '' }) === undefined,
+    'an empty string would serialise into the answer as if the host had named a directory')
+  // The ORDER inside the flow route, because on 0.4 the read is only valid while the
+  // environment still exists: `registry.delete` removes it with its workspace. The
+  // first version of this fix read it in the returned object — evaluated AFTER the
+  // delete — and every probe of the route answered HTTP 400 "no environment has the
+  // id …" on the workspace it had just created (measured 2026-12-25). The live row
+  // refuses that symptom; this row keeps the shape that avoids it.
+  const flowSource = await readFile(join(pluginRoot, 'lib', 'index.js'), 'utf8')
+  const readAt = flowSource.indexOf('const workspacePath = workspaceDirectory(registry, workspace)')
+  const deleteAt = flowSource.indexOf('deleted = await registry.delete(workspace.id)')
+  check('the flow route reads the workspace directory before it deletes the workspace',
+    readAt >= 0 && deleteAt >= 0 && readAt < deleteAt,
+    `read at ${readAt}, delete at ${deleteAt} — on 0.4 the read throws once the environment is gone`)
 }
 
 console.log('\nhost package exports (needs the installed host)')
